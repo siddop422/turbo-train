@@ -30,9 +30,9 @@ jobs:
       - name: Validate embedded 3D model data
         shell: pwsh
         run: |
-          & ".\dist\CarInspector.exe" --self-test
-          if ($LASTEXITCODE -ne 0) {
-            throw "The embedded car geometry self-test failed with exit code $LASTEXITCODE."
+          $test = Start-Process -FilePath ".\dist\CarInspector.exe" -ArgumentList "--self-test" -Wait -PassThru
+          if ($test.ExitCode -ne 0) {
+            throw "The embedded car geometry self-test failed with exit code $($test.ExitCode)."
           }
 
       - name: Upload the single EXE
