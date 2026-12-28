@@ -1,0 +1,44 @@
+name: Build Standalone Car Inspector
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile standalone inspector
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          cl /nologo /O2 /EHsc /std:c++17 inspector.cpp /Fe:dist\CarInspector.exe /link opengl32.lib
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Validate embedded 3D model data
+        shell: pwsh
+        run: |
+          & ".\dist\CarInspector.exe" --self-test
+          if ($LASTEXITCODE -ne 0) {
+            throw "The embedded car geometry self-test failed with exit code $LASTEXITCODE."
+          }
+
+      - name: Upload the single EXE
+        uses: actions/upload-artifact@v4
+        with:
+          name: CarInspector-Windows-x64
+          path: dist/CarInspector.exe
+          if-no-files-found: error
+          retention-days: 30
