@@ -4,7 +4,9 @@
 // Run:   ./cargen   ->  writes car.obj + car.mtl (open in any 3D viewer)
 #define NOMINMAX
 #include <windows.h>
+#include <windowsx.h>
 #include <GL/gl.h>
+#include <cstring>
 #include <cmath>
 #include <vector>
 #include <string>
@@ -423,8 +425,19 @@ static LRESULT CALLBACK InspectorProc(HWND hwnd, UINT msg, WPARAM wp, LPARAM lp)
     return DefWindowProcA(hwnd, msg, wp, lp);
 }
 
-int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR, int showCommand) {
+int WINAPI WinMain(HINSTANCE instance, HINSTANCE, LPSTR commandLine, int showCommand) {
     buildCar(g_model);
+    if (commandLine && std::strcmp(commandLine, "--self-test") == 0) {
+        if (g_model.pos.empty() || g_model.faces.empty() || g_model.nrm.size() != g_model.faces.size())
+            return 2;
+        for (const Mesh::Face& face : g_model.faces) {
+            if (face.idx.size() < 3 || face.n <= 0 || (size_t)face.n > g_model.nrm.size())
+                return 3;
+            for (int index : face.idx)
+                if (index <= 0 || (size_t)index > g_model.pos.size()) return 4;
+        }
+        return 0;
+    }
 
     const char* className = "CarInspectorWindow";
     WNDCLASSA wc = {};
