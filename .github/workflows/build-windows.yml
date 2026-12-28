@@ -1,0 +1,61 @@
+name: Build Windows EXE
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up MSVC
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile and generate car model
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force dist | Out-Null
+          cl /nologo /O2 /EHsc /std:c++17 car.cpp /Fe:dist\car-generator.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          Push-Location dist
+          .\car-generator.exe
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+          if (!(Test-Path car.obj) -or !(Test-Path car.mtl)) {
+            throw "The generator did not produce both car.obj and car.mtl."
+          }
+
+          @'
+          CAR GENERATOR
+          =============
+
+          Run car-generator.exe to generate car.obj and car.mtl in the current folder.
+          Import car.obj into Blender or another OBJ-compatible 3D viewer.
+          Keep car.mtl beside car.obj so the materials are loaded.
+          '@ | Set-Content -Encoding UTF8 README.txt
+          Pop-Location
+
+          Compress-Archive -Path dist\* -DestinationPath car-generator-windows-x64.zip -Force
+
+      - name: Upload Windows build
+        uses: actions/upload-artifact@v4
+        with:
+          name: car-generator-windows-x64
+          path: |
+            dist/car-generator.exe
+            dist/car.obj
+            dist/car.mtl
+            dist/README.txt
+            car-generator-windows-x64.zip
+          if-no-files-found: error
+          retention-days: 30
